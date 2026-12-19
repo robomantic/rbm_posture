@@ -384,7 +384,12 @@ class CybergloveCalibrer:
         if filename == "":
             return -1
 
-        rospy.wait_for_service('cyberglove/calibration')
+        try:
+            rospy.wait_for_service('cyberglove/calibration', timeout=5.0)
+        except rospy.ROSException:
+            print('Service not found, is the driver running?')
+            return -3
+
         try:
             calib = rospy.ServiceProxy('cyberglove/calibration', CalibrationSrv)
             path = filename.encode("iso-8859-1")

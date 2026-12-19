@@ -11,7 +11,7 @@ setup_args = generate_distutils_setup(
     packages=['sr_gui_cyberglove_calibrator'],
     package_dir={'': 'src'},
     package_data={
-        'sr_gui_cyberglove_calibrator': ['resources/*.svg'],
+        'sr_gui_cyberglove_calibrator': ['resources/*.svg', 'resources/*.yaml'],
     },
 )
 

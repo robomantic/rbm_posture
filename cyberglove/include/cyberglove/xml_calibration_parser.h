@@ -43,6 +43,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include "cyberglove/calibration_pwl.h"
 
 namespace xml_calibration_parser
 {
@@ -52,7 +53,7 @@ public:
   XmlCalibrationParser()
   {
   }
-  explicit XmlCalibrationParser(std::string path_to_calibration);
+  explicit XmlCalibrationParser(std::string path_to_calibration, float input_normalisation_factor = (1.0f / 4095.0f));
   ~XmlCalibrationParser()
   {
   }
@@ -60,11 +61,7 @@ public:
   float get_calibration_value(float position, std::string joint_name);
   bool reload_calibration_from_param();
 
-  struct Calibration
-  {
-    float raw_value;
-    float calibrated_value;
-  };
+  typedef cyberglove_calibration::Point Calibration;
 
   struct JointCalibration
   {
@@ -83,57 +80,18 @@ protected:
 
   /// The vector containing the calibration
   std::vector<JointCalibration> jointsCalibrations;
+  // Calibration-file and incoming-topic native values use the same domain.
+  // Default is RBM 12-bit counts -> [0,1]; serial CyberGlove explicitly uses 1.0.
+  float input_normalisation_factor_ = 1.0f;
   // use a map to easily access the value
-  typedef std::map<std::string, std::vector<float> > mapType;
+  typedef std::map<std::string, std::vector<Calibration> > mapType;
   mapType joints_calibrations_map;
 
   int build_calibration_table();
   bool from_rosparam(bool check_match_file = false);
   void to_rosparam();
 
-  float compute_lookup_value(int index, const std::vector<Calibration>& calib);
 
-  float linear_interpolate(float x, float x0, float y0, float x1, float y1);
-
-  // consts for the lookup tables
-  static const float lookup_precision;
-  static const float lookup_offset;
-
-  /*
-   * rounds the given number
-   *
-   * @param number a float
-   *
-   * @return the float rounded to the closest int
-   */
-  inline int round(float number)
-  {
-    // we only have positive numbers
-    return static_cast<int>(floor(number + 0.5));
-  }
-
-  /*
-   * inline function to convert a raw position to a valid index for
-   * our lookup table
-   *
-   * @param raw_position the raw position (directly read from the glove)
-   *
-   * @return the calibrated value
-   */
-  int return_index_from_raw_position(float raw_position);
-
-  /*
-   * inline function to convert an index of our lookup table to a raw
-   * position.
-   *
-   * @param lookup_index the index in the lookup table
-   *
-   * @return the corresponding raw position
-   */
-  static inline float return_raw_position_from_index(int lookup_index)
-  {
-    return (static_cast<float>(lookup_index)) / lookup_precision;
-  };
 };  // end class XmlCalibrationParser
 
 XmlRpc::XmlRpcValue to_xmlrpc(const xml_calibration_parser::XmlCalibrationParser::Calibration& cal);

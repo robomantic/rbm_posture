@@ -10,6 +10,7 @@ find_package(catkin REQUIRED COMPONENTS
   rospy
   std_msgs
   sensor_msgs
+  xmlrpcpp
 )
 
 ## System dependencies are found with CMake's conventions
@@ -66,7 +67,7 @@ roslint_python()
 catkin_package(
 INCLUDE_DIRS include
 LIBRARIES sr_remappers
-CATKIN_DEPENDS roscpp rospy std_msgs sensor_msgs
+CATKIN_DEPENDS roscpp rospy std_msgs sensor_msgs xmlrpcpp
 #  DEPENDS system_lib
 )
 
@@ -124,6 +125,11 @@ add_executable(cyberglove_human_remapper
   src/humanhand_to_cyberglove_remapper.cpp
   src/humanhand_to_cyberglove_remapper_node.cpp
   src/calibration_parser.cpp
+  src/abduction_fusion.cpp
+  src/thumb_fusion.cpp
+  src/static_fusion_kernel.cpp
+  src/posture_mapping_runtime.cpp
+  src/posture_mapping_ros_loader.cpp
 )
 
 ## Add cmake target dependencies of the executable/library
@@ -137,6 +143,58 @@ target_link_libraries(cyberglove_human_remapper
   ${catkin_LIBRARIES}
   ${Boost_LIBRARIES}
 )
+
+if(CATKIN_ENABLE_TESTING)
+  catkin_add_gtest(test_abduction_fusion
+    test/test_abduction_fusion.cpp
+    src/abduction_fusion.cpp
+  )
+  if(TARGET test_abduction_fusion)
+    target_link_libraries(test_abduction_fusion ${catkin_LIBRARIES})
+  endif()
+
+  catkin_add_gtest(test_thumb_fusion
+    test/test_thumb_fusion.cpp
+    src/thumb_fusion.cpp
+  )
+  if(TARGET test_thumb_fusion)
+    target_link_libraries(test_thumb_fusion ${catkin_LIBRARIES})
+  endif()
+
+  catkin_add_gtest(test_posture_mapping_runtime
+    test/test_posture_mapping_runtime.cpp
+    src/posture_mapping_runtime.cpp
+    src/static_fusion_kernel.cpp
+    src/abduction_fusion.cpp
+    src/thumb_fusion.cpp
+  )
+  if(TARGET test_posture_mapping_runtime)
+    target_link_libraries(test_posture_mapping_runtime ${catkin_LIBRARIES})
+  endif()
+
+  catkin_add_gtest(test_static_fusion_kernel
+    test/test_static_fusion_kernel.cpp
+    src/static_fusion_kernel.cpp
+    src/abduction_fusion.cpp
+    src/thumb_fusion.cpp
+  )
+  if(TARGET test_static_fusion_kernel)
+    target_link_libraries(test_static_fusion_kernel ${catkin_LIBRARIES})
+  endif()
+
+  catkin_add_gtest(test_posture_mapping_ros_loader
+    test/test_posture_mapping_ros_loader.cpp
+    src/posture_mapping_ros_loader.cpp
+    src/posture_mapping_runtime.cpp
+    src/static_fusion_kernel.cpp
+    src/abduction_fusion.cpp
+    src/thumb_fusion.cpp
+  )
+  if(TARGET test_posture_mapping_ros_loader)
+    target_link_libraries(test_posture_mapping_ros_loader ${catkin_LIBRARIES})
+  endif()
+endif()
+
 #############
 ## Install ##
 #############

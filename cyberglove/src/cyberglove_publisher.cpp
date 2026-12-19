@@ -173,7 +173,9 @@ CyberglovePublisher::~CyberglovePublisher()
 
 void CyberglovePublisher::initialize_calibration(std::string path_to_calibration)
 {
-  calibration_parser = xml_calibration_parser::XmlCalibrationParser(path_to_calibration);
+  // Legacy serial CyberGlove data and its .cal anchors use the [0,1] range.
+  // The legacy serial boundary already supplies normalised values.
+  calibration_parser = xml_calibration_parser::XmlCalibrationParser(path_to_calibration, 1.0f);
 }
 
 bool CyberglovePublisher::isPublishing()

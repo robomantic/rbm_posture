@@ -16,4 +16,15 @@
 <calib raw_value="100 " calibrated_value=" 10"/>
 <calib raw_value=" 0 " calibrated_value=" 60"/>
 </Joint>
+<Joint name="three_ascending">
+<calib raw_value="100" calibrated_value="0"/>
+<calib raw_value="200" calibrated_value="40"/>
+<calib raw_value="400" calibrated_value="50"/>
+</Joint>
+<Joint name="four_descending">
+<calib raw_value="400" calibrated_value="45"/>
+<calib raw_value="300" calibrated_value="44"/>
+<calib raw_value="200" calibrated_value="40"/>
+<calib raw_value="100" calibrated_value="0"/>
+</Joint>
 </Cyberglove_calibration>

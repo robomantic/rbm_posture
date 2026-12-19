@@ -18,8 +18,15 @@ import sys
 import rospy
 import unittest
 import rostest
-from StringIO import StringIO
-from mock import patch
+try:
+    from io import StringIO
+except ImportError:  # Python 2 compatibility
+    from StringIO import StringIO
+
+try:
+    from unittest.mock import patch
+except ImportError:  # Python 2 compatibility
+    from mock import patch
 
 from sr_gui_cyberglove_calibrator.cyberglove_calibrer import CybergloveCalibrer
 
@@ -35,7 +42,10 @@ class TestCybergloveCalibrator(unittest.TestCase):
     @patch('sr_gui_cyberglove_calibrator.cyberglove_calibrer.Cyberglove')
     def test_warning_message(self, Cyberglove):
         self.calibrer = CybergloveCalibrer(description_function=None)
-        self.calibrer.load_calib("mock_file_name")
+        service_wait = 'sr_gui_cyberglove_calibrator.cyberglove_calibrer.rospy.wait_for_service'
+        with patch(service_wait, side_effect=rospy.ROSException('service unavailable')):
+            result = self.calibrer.load_calib("mock_file_name")
+        self.assertEqual(result, -3)
         self.assertEqual(sys.stdout.getvalue().strip(), 'Service not found, is the driver running?')
 
 if __name__ == "__main__":

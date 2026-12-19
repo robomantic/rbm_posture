@@ -40,20 +40,10 @@
 #include <sstream>
 #include <string>
 #include <vector>
-
-#ifndef CALIB_LOOKUP_PRECISION
-#define CALIB_LOOKUP_PRECISION   1000.0f
-#endif
-#ifndef CALIB_LOOKUP_OFFSET
-#define CALIB_LOOKUP_OFFSET      1.0
-#endif
-
+#include <exception>
 
 namespace xml_calibration_parser
 {
-const float XmlCalibrationParser::lookup_precision = CALIB_LOOKUP_PRECISION;
-const float XmlCalibrationParser::lookup_offset = CALIB_LOOKUP_OFFSET;
-
 /*
  * The constructor: parses the given file and stores the calibration
  * in the vector std::vector<JointCalibration> jointsCalibrations.
@@ -62,16 +52,19 @@ const float XmlCalibrationParser::lookup_offset = CALIB_LOOKUP_OFFSET;
  * file. Please note that it is best to use ros parameters to set
  * the path in your code calling this constructor.
  */
-XmlCalibrationParser::XmlCalibrationParser(std::string path_to_calibration)
+XmlCalibrationParser::XmlCalibrationParser(std::string path_to_calibration, float input_normalisation_factor)
+  : input_normalisation_factor_(input_normalisation_factor)
 {
+  if (!std::isfinite(input_normalisation_factor_) || input_normalisation_factor_ <= 0.0f)
+    throw std::invalid_argument("Invalid calibration input scaling");
   TiXmlDocument doc(path_to_calibration.c_str());
   bool loadOkay = doc.LoadFile();
   if (loadOkay)
   {
     ROS_DEBUG("loading calibration %s", path_to_calibration.c_str());
     parse_calibration_file(doc.RootElement());
-    to_rosparam();
-    build_calibration_table();
+    if (build_calibration_table() == 0)
+      to_rosparam();
   }
   else
   {
@@ -81,11 +74,12 @@ XmlCalibrationParser::XmlCalibrationParser(std::string path_to_calibration)
 
 bool XmlCalibrationParser::reload_calibration_from_param()
 {
-  if (from_rosparam(false))
-  {
-    build_calibration_table();
+  const std::vector<JointCalibration> previous = jointsCalibrations;
+  if (!from_rosparam(false))
+    return false;
+  if (build_calibration_table() == 0)
     return true;
-  }
+  jointsCalibrations = previous;
   return false;
 }
 
@@ -157,21 +151,29 @@ std::vector<XmlCalibrationParser::Calibration> XmlCalibrationParser::parse_joint
     // a Joint element was found
     XmlCalibrationParser::Calibration calib;
     float fval;
+    bool valid = true;
 
     // get the raw-value
     if (child->QueryFloatAttribute("raw_value", &fval) == TIXML_SUCCESS)
       calib.raw_value = fval;
     else
-      ROS_ERROR("The calibration file seems to be broken: there's no raw_value attribute.");
+    {
+      ROS_ERROR("The calibration file has an invalid raw_value attribute.");
+      valid = false;
+    }
 
     // get the calibrated-value
     if (child->QueryFloatAttribute("calibrated_value", &fval) == TIXML_SUCCESS)
       calib.calibrated_value = fval;
     else
-      ROS_ERROR("The calibration file seems to be broken: there's no calibrated_value attribute.");
+    {
+      ROS_ERROR("The calibration file has an invalid calibrated_value attribute.");
+      valid = false;
+    }
 
     // add the calibration to the vector
-    calibrations.push_back(calib);
+    if (valid)
+      calibrations.push_back(calib);
 
     // get the next Joint element
     child = child->NextSiblingElement("calib");
@@ -183,48 +185,32 @@ std::vector<XmlCalibrationParser::Calibration> XmlCalibrationParser::parse_joint
   return calibrations;
 }
 
-/*
- * Transform the calibration values to a lookup table for fast
- * processing of the calibration process.
- * NB: the lookup table ranges from 0 to +lookup_offset
- * with a precision of 1/lookup_precision.
- *
+/* Normalise the calibrated input coordinates at the parser boundary.
+ * Direct evaluation avoids lookup-table discretisation,
+ * and upper-index rounding errors. Commit the whole map atomically.
  */
 int XmlCalibrationParser::build_calibration_table()
 {
-  std::ostringstream ss;
-  for (unsigned int index_calib = 0; index_calib < jointsCalibrations.size(); ++index_calib)
+  mapType proposed;
+  try
   {
-    const std::string& name = jointsCalibrations[index_calib].name;
-    ROS_DEBUG_STREAM(name);
-
-    const std::vector<Calibration>& calib = jointsCalibrations[index_calib].calibrations;
-
-    std::vector<float> lookup_table(static_cast<int>(lookup_offset * lookup_precision));
-
-    if (calib.size() < 2)
-      ROS_ERROR("Not enough points were defined to set up the calibration.");
-
-    // order the calibration vector by ascending values of raw_value
-    //      ROS_ERROR("TODO: calibration vector not ordered yet");
-
-    ss << "lookup table : " << name << "\n";
-
-    // setup the lookup table
-    for (unsigned int index_lookup = 0; index_lookup < lookup_table.size(); ++index_lookup)
+    for (size_t i = 0; i < jointsCalibrations.size(); ++i)
     {
-      float value = compute_lookup_value(index_lookup, calib);
-      ss << (int)(index_lookup / lookup_precision) << ":" << value << " ";
-      lookup_table[index_lookup] = value;
+      const JointCalibration& joint = jointsCalibrations[i];
+      std::vector<Calibration> normalised_nodes = joint.calibrations;
+      for (size_t k = 0; k < normalised_nodes.size(); ++k)
+        normalised_nodes[k].raw_value *= input_normalisation_factor_;
+      cyberglove_calibration::validate(normalised_nodes);
+      if (!proposed.insert(std::make_pair(joint.name, normalised_nodes)).second)
+        throw std::invalid_argument("Duplicate calibration sensor name");
     }
-
-    ss << std::endl;
-
-    // add the values to the map
-    joints_calibrations_map[name] = std::move(lookup_table);
-    // joints_calibrations_map.insert(std::pair <std::string, std::vector<float> >(name, lookup_table));
   }
-  ROS_DEBUG_STREAM(ss.str());
+  catch (const std::exception& error)
+  {
+    ROS_ERROR("Invalid calibration: %s", error.what());
+    return -1;
+  }
+  joints_calibrations_map.swap(proposed);
   return 0;
 }
 
@@ -308,81 +294,24 @@ bool XmlCalibrationParser::from_rosparam(bool check_match_file)
   return false;
 }
 
-/*
- * return the value to store in the lookup table for a given index,
- * using the calibration information.
- *
- * @param index the index for which we compute the value
- *
- * @param calib the vector containing the calibration informations
- * (a list of raw_value <=> calibrated_value)
- *
- * @return the value to be stored in the lookup table
- */
-float XmlCalibrationParser::compute_lookup_value(int index, const std::vector<XmlCalibrationParser::Calibration>& calib)
-{
-  float raw_pos = return_raw_position_from_index(index);
-
-  if (calib.size() == 2)
-    return linear_interpolate(raw_pos, calib[0].raw_value, calib[0].calibrated_value, calib[1].raw_value,
-                              calib[1].calibrated_value);
-
-  for (unsigned int index_calib = 0; index_calib < calib.size() - 1; ++index_calib)
-  {
-    if (calib[index_calib].raw_value > raw_pos)
-    {
-      return linear_interpolate(raw_pos, calib[index_calib].raw_value, calib[index_calib].calibrated_value,
-                                calib[index_calib + 1].raw_value, calib[index_calib + 1].calibrated_value);
-    }
-  }
-
-  // bigger than last calibrated value => extrapolate the value from
-  // last 2 values
-  // Comment translated from french: does it work the formula if we are outside the points? Yes
-  return linear_interpolate(raw_pos, calib[calib.size() - 1].raw_value, calib[calib.size() - 1].calibrated_value,
-                            calib[calib.size()].raw_value, calib[calib.size()].calibrated_value);
-}
-
 float XmlCalibrationParser::get_calibration_value(float position, std::string joint_name)
 {
-  mapType::iterator iter = joints_calibrations_map.find(joint_name);
-
-  if (iter != joints_calibrations_map.end())
-  {
-    // reads from the lookup table
-    int index = return_index_from_raw_position(position);
-    // std::cout << index << std::endl;
-    return iter->second[index];
-  }
-  else
+  mapType::const_iterator iter = joints_calibrations_map.find(joint_name);
+  if (iter == joints_calibrations_map.end())
   {
     ROS_ERROR_ONCE("%s was not found in the calibration file", joint_name.c_str());
     return 1.0f;
   }
-}
-
-float XmlCalibrationParser::linear_interpolate(float x, float x0, float y0, float x1, float y1)
-{
-  // Comment translated from french: "does it work decreasing? Yes"
-  float y = 0.0f;
-  if (x1 - x0 == 0.0f)
+  try
   {
-    ROS_WARN("Bad calibration: raw_calib[1] = raw_calib[0]");
-    return 0.0f;
+    return cyberglove_calibration::evaluate(iter->second, position * input_normalisation_factor_);
   }
-
-  y = y0 + (x - x0) * ((y1 - y0) / (x1 - x0));
-  return y;
+  catch (const std::exception& error)
+  {
+    ROS_ERROR_THROTTLE(5.0, "Invalid calibration input: %s", error.what());
+    return 1.0f;
+  }
 }
-
-int XmlCalibrationParser::return_index_from_raw_position(float raw_position)
-{
-  if (raw_position < 0.0f)
-    return 0;
-  if (raw_position >= lookup_offset)
-    return (lookup_offset * lookup_precision) - 1;
-  return round(raw_position * lookup_precision);
-};
 
 XmlRpc::XmlRpcValue to_xmlrpc(const xml_calibration_parser::XmlCalibrationParser::Calibration& cal)
 {

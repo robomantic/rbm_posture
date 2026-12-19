@@ -1,0 +1,43 @@
+schema_version: 1
+
+# Presentation only. These values never participate in calibration or mapping.
+sensor:
+  # Neutral preserves the authored SVG artwork. The remaining colours are
+  # semantic UI states shared by table, compact preview and large scene.
+  available_colour: "#f2b35d"
+  hover_colour: "#78c7e8"
+  active_colour: "#287fb8"
+  selection_width: 2.2
+  hover_width: 1.7
+  hit_margin: 2.0
+
+table:
+  row_base_colour: "#ffffff"
+  row_alt_colour: "#f4f4f4"
+  row_hover_colour: "#d8edf8"
+  row_active_colour: "#b2d7ee"
+
+port:
+  scale: 1.0
+  hit_radius: 5.0
+  hover_width: 1.2
+  # Scene units; first tuning value, not a physical constant.
+  tangent_length: 20.0
+  input_rotation_deg: 90.0
+  output_rotation_deg: -90.0
+
+noodle:
+  normal_colour: "#235f69af"
+  topology_colour: "#00a5afeb"
+  active_colour: "#00b4beff"
+  draft_colour: "#00969bbe"
+  normal_width: 0.5
+  topology_width: 1.0
+  active_width: 3.0
+  draft_width: 3.0
+  hit_width: 8.0
+
+glyph:
+  port_scale: 1.0
+  fusion_scale: 1.0
+  unplaced_sensor_scale: 1.0

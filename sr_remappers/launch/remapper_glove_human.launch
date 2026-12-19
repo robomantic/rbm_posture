@@ -3,6 +3,16 @@
   <arg name="transposed" default="true"/>
   <arg name="legacy_abduction" default="false"/>
   <arg name="abduction_max" default="25.0"/>
+  <arg name="abduction_fusion_model" default="relative_abduction_v1"/>
+  <arg name="thumb_fusion_model" default="disabled"/>
+  <arg name="thumb_rotation_flex_gain" default="0.50"/>
+  <arg name="thumb_rotation_abd_gain" default="0.25"/>
+  <arg name="thumb_rotation_limit_deg" default="35.0"/>
+  <!-- D132 shadow comparison and D133 guarded graph authority are independent. -->
+  <arg name="mapping_graph_shadow" default="false"/>
+  <arg name="mapping_graph_authority" default="false"/>
+  <arg name="mapping_graph" default=""/>
+  <arg name="mapping_graph_shadow_tolerance_deg" default="1e-8"/>
   <arg name="input_js" default="/cyberglove/calibrated/joint_states"/>
   <arg name="output_js" default="/cyberglove/remapped/joint_states"/>
 
@@ -15,6 +25,19 @@
     <param name="transposed" type="bool" value="$(arg transposed)" />
     <param name="abduction_max" type="double" value="$(arg abduction_max)" />
     <param name="legacy_abduction" type="bool" value="$(arg legacy_abduction)" />
+    <param name="abduction_fusion_model" type="string" value="$(arg abduction_fusion_model)" />
+    <param name="thumb_fusion_model" type="string" value="$(arg thumb_fusion_model)" />
+    <param name="thumb_rotation_flex_gain" type="double" value="$(arg thumb_rotation_flex_gain)" />
+    <param name="thumb_rotation_abd_gain" type="double" value="$(arg thumb_rotation_abd_gain)" />
+    <param name="thumb_rotation_limit_deg" type="double" value="$(arg thumb_rotation_limit_deg)" />
+    <param name="mapping_graph_shadow_enabled" type="bool" value="$(arg mapping_graph_shadow)" />
+    <param name="mapping_graph_authority_enabled" type="bool" value="$(arg mapping_graph_authority)" />
+    <param name="mapping_graph_shadow_tolerance_deg" type="double" value="$(arg mapping_graph_shadow_tolerance_deg)" />
+    <!-- Load once when either D132 shadow or D133 authority needs the graph. -->
+    <group unless="$(arg mapping_graph_authority)">
+      <rosparam if="$(arg mapping_graph_shadow)" command="load" file="$(arg mapping_graph)" param="mapping_graph" />
+    </group>
+    <rosparam if="$(arg mapping_graph_authority)" command="load" file="$(arg mapping_graph)" param="mapping_graph" />
     <remap from="/cyberglove/remapped/joint_states" to="$(arg output_js)" />
     <remap from="/cyberglove/calibrated/joint_states" to="$(arg input_js)" />
   </node>

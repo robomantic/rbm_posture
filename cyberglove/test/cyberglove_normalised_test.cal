@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<Cyberglove_calibration>
+<Joint name="legacy_serial">
+<calib raw_value="0.25" calibrated_value="10"/>
+<calib raw_value="0.75" calibrated_value="50"/>
+</Joint>
+</Cyberglove_calibration>

@@ -23,4 +23,5 @@ install( FILES THIRD_PARTY_NOTICES.md DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINA
 
 if(CATKIN_ENABLE_TESTING)
   catkin_add_nosetests(test/test_cyberglove_calibrator.py)
+  catkin_add_nosetests(test/test_posture_graph_editor_core.py)
 endif()

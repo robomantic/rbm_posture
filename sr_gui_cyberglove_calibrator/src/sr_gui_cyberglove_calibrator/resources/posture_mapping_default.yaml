@@ -1,0 +1,65 @@
+schema_version: 2
+kind: rbm_posture_mapping
+scope: semantic_mapping_v1
+legacy_linear_mapping:
+  authority: external_legacy_map
+  migration_status: not_yet_imported
+nodes:
+  G_MiddleIndexAb:
+    kind: sensor
+  G_RingMiddleAb:
+    kind: sensor
+  G_PinkieRingAb:
+    kind: sensor
+  G_ThumbRotate:
+    kind: sensor
+  G_ThumbAb:
+    kind: sensor
+  fusion_finger_abduction:
+    kind: fusion
+    type: elastic_chain_v1
+    parameters:
+      legacy_mode: false
+      limit_deg: 40.0
+  fusion_thumb_cmc:
+    kind: fusion
+    type: opposition_coupling_v1
+    parameters:
+      rotation_flex_gain: 0.5
+      rotation_abd_gain: 0.25
+      rotation_limit_deg: 35.0
+  vdof_index_MCP:
+    kind: virtual_dof
+  vdof_middle_MCP:
+    kind: virtual_dof
+  vdof_ring_MCP:
+    kind: virtual_dof
+  vdof_little_MCP:
+    kind: virtual_dof
+  vdof_thumb_CMC:
+    kind: virtual_dof
+edges:
+  - from: {node: G_MiddleIndexAb, port: out}
+    to: {node: fusion_finger_abduction, port: in}
+  - from: {node: G_RingMiddleAb, port: out}
+    to: {node: fusion_finger_abduction, port: in}
+  - from: {node: G_PinkieRingAb, port: out}
+    to: {node: fusion_finger_abduction, port: in}
+  - from: {node: fusion_finger_abduction, port: out}
+    to: {node: vdof_index_MCP, port: in_abd}
+  - from: {node: fusion_finger_abduction, port: out}
+    to: {node: vdof_middle_MCP, port: in_abd}
+  - from: {node: fusion_finger_abduction, port: out}
+    to: {node: vdof_ring_MCP, port: in_abd}
+  - from: {node: fusion_finger_abduction, port: out}
+    to: {node: vdof_little_MCP, port: in_abd}
+  - from: {node: G_ThumbRotate, port: out}
+    to: {node: fusion_thumb_cmc, port: in}
+  - from: {node: G_ThumbAb, port: out}
+    to: {node: fusion_thumb_cmc, port: in}
+  - from: {node: fusion_thumb_cmc, port: out}
+    to: {node: vdof_thumb_CMC, port: in_flex}
+  - from: {node: fusion_thumb_cmc, port: out}
+    to: {node: vdof_thumb_CMC, port: in_abd}
+  - from: {node: fusion_thumb_cmc, port: out}
+    to: {node: vdof_thumb_CMC, port: in_rot}

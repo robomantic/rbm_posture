@@ -75,11 +75,11 @@ TEST(LookupTable, integrity)
   std::vector<xml_calibration_parser::XmlCalibrationParser::JointCalibration> myCalib =
       calib_parser.getJointsCalibrations();
 
-  EXPECT_EQ(4, myCalib.size());
-  for (unsigned int i = 0; i < myCalib.size(); ++i)
-  {
+  ASSERT_EQ(6, myCalib.size());
+  for (unsigned int i = 0; i < 4; ++i)
     EXPECT_EQ(2, myCalib[i].calibrations.size());
-  }
+  EXPECT_EQ(3, myCalib[4].calibrations.size());
+  EXPECT_EQ(4, myCalib[5].calibrations.size());
 }
 
 TEST(LookupTable, testCalibNotStartingAtZero)
@@ -154,12 +154,43 @@ TEST(LookupTable, tableNotOrdered)
                                                 << "Received value : " << valtmp;
 }
 
+TEST(LookupTable, ThreeNodePiecewiseAndClamp)
+{
+  EXPECT_NEAR(0.0f, calib_parser.get_calibration_value(0.0f, "three_ascending"), epsilon);
+  EXPECT_NEAR(0.0f, calib_parser.get_calibration_value(100.0f, "three_ascending"), epsilon);
+  EXPECT_NEAR(20.0f, calib_parser.get_calibration_value(150.0f, "three_ascending"), epsilon);
+  EXPECT_NEAR(45.0f, calib_parser.get_calibration_value(300.0f, "three_ascending"), epsilon);
+  EXPECT_NEAR(50.0f, calib_parser.get_calibration_value(4095.0f, "three_ascending"), epsilon);
+}
+
+TEST(LookupTable, DescendingFourNodeAndTerminalCompression)
+{
+  EXPECT_NEAR(45.0f, calib_parser.get_calibration_value(4095.0f, "four_descending"), epsilon);
+  EXPECT_NEAR(44.5f, calib_parser.get_calibration_value(350.0f, "four_descending"), epsilon);
+  EXPECT_NEAR(42.0f, calib_parser.get_calibration_value(250.0f, "four_descending"), epsilon);
+  EXPECT_NEAR(20.0f, calib_parser.get_calibration_value(150.0f, "four_descending"), epsilon);
+  EXPECT_NEAR(0.0f, calib_parser.get_calibration_value(0.0f, "four_descending"), epsilon);
+}
+
+TEST(LookupTable, LegacyNormalisedSerialAdapter)
+{
+  const std::string path = ros::package::getPath("cyberglove") +
+                           "/test/cyberglove_normalised_test.cal";
+  xml_calibration_parser::XmlCalibrationParser legacy(path, 1.0f);
+  EXPECT_NEAR(10.0f, legacy.get_calibration_value(0.25f, "legacy_serial"), epsilon);
+  EXPECT_NEAR(30.0f, legacy.get_calibration_value(0.50f, "legacy_serial"), epsilon);
+  EXPECT_NEAR(50.0f, legacy.get_calibration_value(0.75f, "legacy_serial"), epsilon);
+}
+
 // Run all the tests that were declared with TEST()
 int main(int argc, char** argv)
 {
+  // The parser publishes calibration parameters during construction.
+  // Initialise ROS first so ros::param uses the rostest master URI.
+  ros::init(argc, argv, "test_cyberglove_calibration");
+  testing::InitGoogleTest(&argc, argv);
+
   std::string path_to_calibration = ros::package::getPath("cyberglove") + "/test/cyberglove_test.cal";
   calib_parser = xml_calibration_parser::XmlCalibrationParser(path_to_calibration);
-
-  testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
